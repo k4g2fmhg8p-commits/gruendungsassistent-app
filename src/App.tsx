@@ -5,6 +5,8 @@ import { dialogRunde, fehlerText } from './claude';
 import { Businessplan } from './components/Businessplan';
 import { Chat, STATUS_PRAEFIX } from './components/Chat';
 import { Einstellungen } from './components/Einstellungen';
+import { EMPFAENGER, Einwilligung, RECHTSGRUNDLAGE } from './components/Einwilligung';
+import { Vorbereitung } from './components/Vorbereitung';
 import { Formulare } from './components/Formulare';
 import { Rechnung } from './components/Rechnung';
 import { Wegweiser } from './components/Wegweiser';
@@ -12,10 +14,15 @@ import { Zeitstrahl } from './components/Zeitstrahl';
 import { leitSchritt } from './leitfaden';
 import { vorlesen, vorlesenStopp } from './sprache';
 import { businessplanMarkdown, herunterladen, uebergabeMarkdown } from './export';
-import { standFuerKI, vorschlagMeldung } from './stand';
+import { naheFristen, standFuerKI, statusZusatz, veralteteStaende, vorschlagMeldung } from './stand';
+import { rechne } from './rechnung';
+import { BANKFRAGEN, RISIKOFELDER } from './vorbereitung';
 import {
   aendereAnnahme,
+  ergaenze,
   jetzt,
+  neueId,
+  saetzeText,
   ladeEinstellungen,
   ladeZustand,
   leererZustand,
@@ -25,13 +32,14 @@ import {
   wendeVorschlagAn,
   type AppState,
 } from './store';
-import type { Abschnitt, Einstellungen as EinstellungenT, Stammdaten, Status, Vorschlag, Wahlfelder } from './types';
+import type { Abschnitt, Einstellungen as EinstellungenT, Perspektive, Satz, Stammdaten, Status, Vorschlag, Wahlfelder } from './types';
 import { pruefeEingabe, vorschlagArt } from './werkzeuge';
 
-type Tab = 'rechnung' | 'plan' | 'formulare' | 'wegweiser';
+type Tab = 'rechnung' | 'plan' | 'vorbereitung' | 'formulare' | 'wegweiser';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'rechnung', label: 'Rechnung' },
   { id: 'plan', label: 'Businessplan' },
+  { id: 'vorbereitung', label: 'Vorbereitung' },
   { id: 'formulare', label: 'Formulare' },
   { id: 'wegweiser', label: 'Wegweiser' },
 ];
@@ -41,6 +49,24 @@ const melde = (s: AppState, schluessel: string, text: string): AppState => ({
   ...s,
   offeneMeldungen: [...s.offeneMeldungen.filter((m) => !m.startsWith(schluessel)), `${schluessel} ${text}`],
 });
+
+// A-10: Unterlagen für die Bank auf Vorliegen prüfen, ohne Inhalte zu ergänzen.
+function bankunterlagen(s: AppState) {
+  const e = rechne(s.plan);
+  const kap = (k: string) => s.abschnitte.find((a) => a.kapitel === k)?.status === 'bestätigt';
+  const offenBank = BANKFRAGEN.filter((b) => !s.vorbereitung.bankAntworten[b.id]?.trim()).length;
+  const offenRisiko = RISIKOFELDER.filter((r) => !s.vorbereitung.risiken[r]?.trim()).length;
+  return [
+    { label: 'Businessplan, alle Kapitel bestätigt', ok: s.abschnitte.every((a) => a.status === 'bestätigt'), hinweis: `${s.abschnitte.filter((a) => a.status !== 'bestätigt').length} Kapitel offen` },
+    { label: 'Kapitalbedarf und Finanzierung', ok: Boolean(e && e.kapitalbedarf.summe > 0 && s.plan.finanzierung.length) },
+    { label: 'Rentabilität und Liquidität (Rechnung)', ok: Boolean(e && s.plan.umsatz.length && s.plan.kosten.length) },
+    { label: 'Szenarien ungünstig und günstig', ok: Boolean(s.plan.szenarien.ungünstig && s.plan.szenarien.günstig), hinweis: 'von dir noch nicht festgelegt' },
+    { label: 'Finanzplanung im Text auf aktuellem Stand', ok: kap('Finanzplanung') && !veralteteStaende(s).some((v) => v.includes('Finanzplanung')), hinweis: 'nicht bestätigt oder veraltet' },
+    { label: 'Probefragen der Bank beantwortet', ok: offenBank === 0, hinweis: `${offenBank} offen` },
+    { label: 'Risiken mit Maßnahme oder als offen markiert', ok: offenRisiko === 0, hinweis: `${offenRisiko} Risikofelder ohne Eintrag` },
+    { label: 'Lebenslauf und Nachweise', ok: false, hinweis: 'legst du selbst bei, die App erfasst sie nicht' },
+  ];
+}
 
 export function App() {
   const [state, setStateRoh] = useState<AppState>(ladeZustand);
@@ -53,6 +79,7 @@ export function App() {
   const [liveDenken, setLiveDenken] = useState('');
   const [liveWerkzeug, setLiveWerkzeug] = useState('');
   const [fehler, setFehler] = useState('');
+  const [wartet, setWartet] = useState<string | null>(null); // Nachricht, die auf die Einwilligung wartet
   const stateRef = useRef(state);
   const abbruch = useRef<AbortController | null>(null);
 
@@ -66,7 +93,8 @@ export function App() {
   useEffect(() => speichereZustand(state), [state]);
 
   const fuehreAus = useCallback(
-    (name: string, input: Record<string, unknown>, id: string) => {
+    (name: string, eingabe: Record<string, unknown>, id: string) => {
+      let input = eingabe;
       const fehlerMeldung = pruefeEingabe(name, input);
       if (fehlerMeldung) return { text: `Ungültige Eingabe: ${fehlerMeldung} Bitte korrigiert erneut aufrufen.`, fehler: true };
       if (name === 'stand_abrufen') return { text: standFuerKI(stateRef.current, input.bereiche as string[] | undefined) };
@@ -87,6 +115,34 @@ export function App() {
         );
         return { text: `Zeitstrahl aktualisiert. Aktueller Schritt: ${leitSchritt(naechster).nr} von 10, ${leitSchritt(naechster).titel}.` };
       }
+      if (name === 'rueckfrage_stellen') {
+        const r = {
+          id: neueId('R'),
+          toolUseId: id,
+          perspektive: input.perspektive as Perspektive,
+          frage: String(input.frage),
+          bezug: input.bezug as string | undefined,
+          schritt: stateRef.current.leitfaden.aktuell,
+          zeit: jetzt(),
+        };
+        setState((s) => ({ ...s, rueckfragen: [...s.rueckfragen, r] }));
+        return { text: 'Die Rückfrage wird der Person mit fester Kennzeichnung angezeigt. Warte auf ihre Antwort und bewerte sie nicht.' };
+      }
+      if (name === 'rueckmeldung_geben') {
+        const r = {
+          id: neueId('M'),
+          toolUseId: id,
+          art: input.art as 'Erklärung' | 'Anregung',
+          zu: String(input.zu),
+          grundlage: String(input.grundlage),
+          mitBeleg: (input.mit_beleg as string[]).map(String),
+          ohneBeleg: (input.ohne_beleg as string[]).map(String),
+          zeit: jetzt(),
+        };
+        setState((s) => ({ ...s, rueckmeldungen: [...s.rueckmeldungen, r] }));
+        return { text: 'Die Rückmeldung wird der Person angezeigt.' };
+      }
+      if (name === 'abschnitt_entwerfen') input = { ...input, text: saetzeText(input.saetze as Satz[]) };
       const nr = stateRef.current.vorschlaege.length + 1;
       const { begruendung, quelle, gegenargument, unguenstiger_wert, ...daten } = input as Record<string, string | undefined>;
       const v: Vorschlag = {
@@ -101,7 +157,15 @@ export function App() {
         entscheidung: 'offen',
         gemeldet: false,
       };
-      setState((s) => ({ ...s, vorschlaege: [...s.vorschlaege, v] }));
+      setState((s) => ({
+        ...s,
+        vorschlaege: [...s.vorschlaege, v],
+        // Die Rückfrage aus Bankensicht im Umsatzvorschlag zählt als gestellte Rückfrage (A-01).
+        rueckfragen:
+          typeof input.rueckfrage_bank === 'string'
+            ? [...s.rueckfragen, { id: neueId('R'), toolUseId: `${id}-bank`, perspektive: 'hausbank' as const, frage: input.rueckfrage_bank, bezug: String(input.name ?? ''), schritt: s.leitfaden.aktuell, zeit: jetzt() }]
+            : s.rueckfragen,
+      }));
       return { text: `Vorschlag ${v.id} wird der Person als Karte angezeigt. Er gilt erst, wenn sie ihn übernimmt, ändert oder verwirft. Du erfährst die Entscheidung mit ihrer nächsten Nachricht.` };
     },
     [setState],
@@ -113,6 +177,11 @@ export function App() {
         setZeigeEinst(true);
         return;
       }
+      // A-37: ohne Einwilligung keine Übermittlung.
+      if (!stateRef.current.einwilligung) {
+        setWartet(text);
+        return;
+      }
       setFehler('');
       vorlesenStopp();
       const s = stateRef.current;
@@ -122,6 +191,7 @@ export function App() {
       ];
       const offen = s.vorschlaege.filter((v) => v.entscheidung === 'offen').map((v) => v.id);
       if (offen.length) meldungen.push(`Noch nicht entschieden: ${offen.join(', ')}.`);
+      meldungen.push(...statusZusatz(s, text));
       const akt = leitSchritt(s.leitfaden.aktuell);
       meldungen.push(`Aktueller Schritt im Zeitstrahl: ${akt.nr} von 10, ${akt.titel} (id ${akt.id}). Erledigt: ${s.leitfaden.erledigt.map((x) => leitSchritt(x).nr).join(', ') || 'noch keiner'}.`);
       const inhalt: BetaContentBlockParam[] = [];
@@ -161,6 +231,15 @@ export function App() {
         offeneMeldungen: [],
         verlauf: [...basis, { role: 'user', content: inhalt }],
       }));
+      // A-37: Weitergabe protokollieren, bevor gesendet wird.
+      const zeitpunkt = jetzt();
+      setState((x) => ({
+        ...x,
+        weitergaben: [
+          ...x.weitergaben,
+          { zeit: zeitpunkt, empfaenger: EMPFAENGER, modell: einst.modell, anfragen: 0, eingabeToken: 0, rechtsgrundlage: `${RECHTSGRUNDLAGE}, erteilt am ${new Date(x.einwilligung!).toLocaleString('de-DE')}` },
+        ],
+      }));
       setLaeuft(true);
       setLiveText('');
       setLiveDenken('');
@@ -188,6 +267,9 @@ export function App() {
         setState((x) => ({
           ...x,
           verlauf: r.verlauf,
+          weitergaben: x.weitergaben.map((w) =>
+            w.zeit === zeitpunkt ? { ...w, modell: r.modell ?? w.modell, anfragen: r.nutzung.anfragen, eingabeToken: r.nutzung.input + r.nutzung.cacheRead } : w,
+          ),
           nutzung: {
             input: x.nutzung.input + r.nutzung.input,
             output: x.nutzung.output + r.nutzung.output,
@@ -263,7 +345,7 @@ export function App() {
     try {
       const s = JSON.parse(await datei.text()) as AppState;
       if (s.version !== 1 || !Array.isArray(s.verlauf)) throw new Error('Unbekanntes Format');
-      setState(() => ({ ...leererZustand(), ...s }));
+      setState(() => ergaenze(s));
       setZeigeEinst(false);
     } catch (e) {
       alert(`Datei konnte nicht geladen werden: ${(e as Error).message}`);
@@ -271,6 +353,7 @@ export function App() {
   };
 
   const kiBereit = Boolean(einst.apiKey) && !laeuft;
+  const fristen = naheFristen(state);
   const frageKI = (t: string) => {
     setAnsicht('dialog');
     void senden(t);
@@ -303,10 +386,23 @@ export function App() {
         weiter={kiBereit ? () => frageKI('Ich bin mit diesem Schritt fertig. Fass bitte kurz zusammen, was festgelegt und was offen ist, und lass uns zum nächsten Schritt gehen.') : undefined}
       />
 
+      {fristen.length > 0 && (
+        <div className="fristband" role="status" data-testid="fristband">
+          {fristen.map((f) => (
+            <div key={f.id}>
+              <strong>{f.tage < 0 ? `Seit ${-f.tage} Tagen überschritten` : f.tage === 0 ? 'Heute' : `In ${f.tage} Tagen`}:</strong> {f.titel}, {f.vorher ? 'spätestens vor dem' : 'bis'} {f.datum.toLocaleDateString('de-DE')} ({f.norm.label}).{' '}
+              <button className="link" onClick={() => { setAnsicht('arbeit'); setTab('wegweiser'); }}>Wegweiser</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <main className={`haupt zeige-${ansicht}`}>
         <Chat
           verlauf={state.verlauf}
           vorschlaege={state.vorschlaege}
+          rueckfragen={state.rueckfragen}
+          rueckmeldungen={state.rueckmeldungen}
           laeuft={laeuft}
           liveText={liveText}
           liveDenken={liveDenken}
@@ -342,6 +438,19 @@ export function App() {
               frageKI={frageKI}
               kiBereit={kiBereit}
               exportiere={() => herunterladen('Businessplan.md', businessplanMarkdown(stateRef.current))}
+              veraltet={veralteteStaende(state)}
+              bankunterlagen={bankunterlagen(state)}
+            />
+          )}
+          {tab === 'vorbereitung' && (
+            <Vorbereitung
+              v={state.vorbereitung}
+              setze={(f, text) =>
+                setState((s) => {
+                  const n = { ...s, vorbereitung: f(s.vorbereitung) };
+                  return text ? protokolliere(melde(n, `Vorbereitung:`, text), text) : n;
+                })
+              }
             />
           )}
           {tab === 'formulare' && (
@@ -349,6 +458,9 @@ export function App() {
               stammdaten={state.stammdaten}
               wahlfelder={state.wahlfelder}
               plan={state.plan}
+              kasse={state.vorbereitung.kasse}
+              setzeKasse={(k) => setState((s) => ({ ...s, vorbereitung: { ...s.vorbereitung, kasse: k } }))}
+              erledigt={state.erledigt}
               bestaetigt={state.bestaetigtFormular}
               setzeStammdaten={setzeStammdaten}
               setzeWahlfeld={setzeWahlfeld}
@@ -366,6 +478,7 @@ export function App() {
           {tab === 'wegweiser' && (
             <Wegweiser
               stammdaten={state.stammdaten}
+              kasseAngeschafft={state.vorbereitung.kasse.anschaffung}
               erledigt={state.erledigt}
               setzeErledigt={(id, w) =>
                 setState((s) => protokolliere(melde({ ...s, erledigt: { ...s.erledigt, [id]: w } }, `Schritt ${id}`, w ? 'von der Person als erledigt markiert.' : 'wieder offen.'), `Schritt ${id} ${w ? 'erledigt' : 'offen'}`))
@@ -375,10 +488,25 @@ export function App() {
         </section>
       </main>
 
+      {wartet !== null && (
+        <Einwilligung
+          zustimmen={() => {
+            const t = wartet;
+            setState((s) => protokolliere({ ...s, einwilligung: jetzt() }, `Einwilligung in die Übermittlung an ${EMPFAENGER} erteilt. Grundlage: ${RECHTSGRUNDLAGE}.`));
+            setWartet(null);
+            void senden(t);
+          }}
+          ablehnen={() => setWartet(null)}
+        />
+      )}
+
       {zeigeEinst && (
         <Einstellungen
           e={einst}
           nutzung={state.nutzung}
+          einwilligung={state.einwilligung}
+          weitergaben={state.weitergaben}
+          widerrufen={() => setState((s) => protokolliere({ ...s, einwilligung: undefined }, 'Einwilligung in die Übermittlung widerrufen.'))}
           speichern={(e) => {
             setEinst(e);
             speichereEinstellungen(e);

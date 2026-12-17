@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Status, Vorschlag } from '../types';
+import type { Satz, Status, Vorschlag } from '../types';
 import { Markdown } from './Markdown';
 
 const TITEL: Record<string, string> = {
@@ -43,7 +43,30 @@ const LABEL: Record<string, string> = {
   ungepruefte_annahmen: 'Ungeprüfte Annahmen',
 };
 
-const META = ['art', 'begruendung', 'quelle', 'gegenargument', 'unguenstiger_wert', 'ersetzt_id'];
+const META = ['art', 'begruendung', 'quelle', 'gegenargument', 'unguenstiger_wert', 'ersetzt_id', 'rueckfrage_bank', 'saetze'];
+
+const HERKUNFT_TEXT: Record<Satz['herkunft'], string> = {
+  Antwort: 'deine Antwort',
+  Regelbasis: 'Regelbasis',
+  Rechnung: 'Rechnung der App',
+  ungeprüft: 'ungeprüft',
+};
+
+export function SatzListe({ saetze }: { saetze: Satz[] }) {
+  return (
+    <ol className="saetze">
+      {saetze.map((x, i) => (
+        <li key={i} className={x.herkunft === 'ungeprüft' ? 'ungeprueft' : ''}>
+          {x.text}{' '}
+          <span className={`badge ${x.herkunft === 'ungeprüft' ? 'gelb' : 'grau'}`} title={x.beleg}>
+            {HERKUNFT_TEXT[x.herkunft]}
+          </span>
+          <span className="klein grau"> {x.beleg}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 interface Props {
   v: Vorschlag;
@@ -57,6 +80,8 @@ export function VorschlagKarte({ v, entscheide }: Props) {
   const offen = v.entscheidung === 'offen';
   const istPlan = v.art !== 'stammdaten' && v.art !== 'abschnitt';
   const geaendert = JSON.stringify(daten) !== JSON.stringify(v.daten);
+  // A-01: Umsatz- und Kostenannahmen ohne Begründung der Person nur als „ungeprüft“.
+  const ohneBegruendung = (v.art === 'umsatzposition' || v.art === 'kosten') && !v.begruendung?.trim();
 
   const setze = (k: string, roh: string | boolean) => {
     const alt = v.daten[k];
@@ -81,7 +106,11 @@ export function VorschlagKarte({ v, entscheide }: Props) {
       {v.art === 'abschnitt' && !bearbeiten ? (
         <>
           <div className="feldzeile"><span>Kapitel</span><b>{String(daten.kapitel)}</b></div>
-          <div className="entwurf"><Markdown text={String(daten.text)} /></div>
+          {Array.isArray(daten.saetze) ? (
+            <div className="entwurf"><SatzListe saetze={daten.saetze as Satz[]} /></div>
+          ) : (
+            <div className="entwurf"><Markdown text={String(daten.text)} /></div>
+          )}
           {Array.isArray(daten.ungepruefte_annahmen) && daten.ungepruefte_annahmen.length > 0 && (
             <div className="klein">Ungeprüft: {(daten.ungepruefte_annahmen as string[]).join('; ')}</div>
           )}
@@ -113,6 +142,12 @@ export function VorschlagKarte({ v, entscheide }: Props) {
           {v.quelle && <div>Quelle: {v.quelle}</div>}
         </div>
       )}
+      {typeof v.daten.rueckfrage_bank === 'string' && (
+        <div className="advocatus">
+          <span className="badge ki">KI-Rückfrage aus Sicht der Hausbank</span>
+          <div>{v.daten.rueckfrage_bank}</div>
+        </div>
+      )}
       {(v.gegenargument || v.unguenstigerWert) && (
         <div className="advocatus">
           <span className="badge ki">KI-Anregung · Advocatus Diaboli</span>
@@ -126,7 +161,13 @@ export function VorschlagKarte({ v, entscheide }: Props) {
           {istPlan ? (
             <>
               <button className="primaer" onClick={() => uebernehmen('ungeprüft')}>Übernehmen (ungeprüft)</button>
-              <button onClick={() => uebernehmen('geprüft')} title="Nur wählen, wenn du einen Beleg hast, z. B. ein Angebot">Übernehmen (geprüft)</button>
+              <button
+                onClick={() => uebernehmen('geprüft')}
+                disabled={ohneBegruendung}
+                title={ohneBegruendung ? 'Ohne deine Begründung bleibt die Annahme ungeprüft' : 'Nur wählen, wenn du einen Beleg hast, z. B. ein Angebot'}
+              >
+                Übernehmen (geprüft)
+              </button>
             </>
           ) : (
             <button className="primaer" onClick={() => uebernehmen('geprüft')}>{v.art === 'abschnitt' ? 'Bestätigen' : 'Bestätigen'}</button>
@@ -134,6 +175,8 @@ export function VorschlagKarte({ v, entscheide }: Props) {
           <button onClick={() => setBearbeiten(!bearbeiten)}>{bearbeiten ? 'Fertig' : 'Ändern'}</button>
           <button className="leise" onClick={() => entscheide(v, 'verworfen', v.daten, 'ungeprüft')}>Verwerfen</button>
           {geaendert && <span className="klein">geändert</span>}
+          {ohneBegruendung && <span className="klein">Keine Begründung angegeben: nur „ungeprüft“ möglich.</span>}
+          {v.art === 'abschnitt' && bearbeiten && <span className="klein">Nach einer Änderung gilt der Text als von dir geschrieben.</span>}
         </div>
       )}
     </div>

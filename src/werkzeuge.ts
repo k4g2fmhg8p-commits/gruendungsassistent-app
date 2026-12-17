@@ -21,6 +21,12 @@ export const STAMMDATEN_FELDER = [
   'website',
 ] as const;
 
+export const HERKUENFTE = ['Antwort', 'Regelbasis', 'Rechnung', 'ungeprüft'] as const;
+export const PERSPEKTIVEN = ['hausbank', 'fachkundige_stelle', 'kundschaft'] as const;
+
+// A-23, A-32: Formulierungen, die nach einem Urteil über die Idee oder den Einzelfall klingen.
+export const URTEIL_MUSTER = /(gute|tolle|schlechte|starke|schwache|überzeugende|vielversprechende) (geschäfts)?idee|wird (sicher|bestimmt|wahrscheinlich )?(scheitern|funktionieren|erfolgreich)|(nicht )?erfolgversprechend|(ist|wirkt) (nicht )?tragfähig|in deinem fall (gilt|bist|brauchst|musst|ist)|du bist (also |damit )?(kein |ein |eine )?(kaufmann|kauffrau|kleingewerbe|kleinunternehmer|freiberufler|handwerker)|du brauchst (also |damit )?keine (erlaubnis|genehmigung|eintragung)|für dich (ist|wäre) (die )?(gmbh|ug|einzelunternehmen|kleinunternehmerregelung) (richtig|besser|am besten)/i;
+
 const PLAN_ARTEN = [
   'umsatzposition',
   'kosten',
@@ -38,13 +44,13 @@ export const WERKZEUGE: BetaTool[] = [
   {
     name: 'stand_abrufen',
     description:
-      'Liest den aktuellen Stand aus der App: Stammdaten, Planannahmen mit Status, Ergebnisse der Rechenwerke je Szenario, Hinweise auf fehlende Posten, Stand der Businessplan-Abschnitte, offene Vorschläge und die Regelbasis mit Normen und Fristen. Nutze es, bevor du über Zahlen, Fristen oder Normen sprichst.',
+      'Liest den aktuellen Stand aus der App: Stammdaten, Planannahmen mit Status, Ergebnisse der Rechenwerke je Szenario, Hinweise auf fehlende Posten, Stand der Businessplan-Abschnitte, offene Vorschläge, Vorbereitung (Bankfragen, Risiken, Buchhaltung, Fristen nach Datum) und die Regelbasis mit Normen und Fristen. Nutze es, bevor du über Zahlen, Fristen oder Normen sprichst.',
     input_schema: {
       type: 'object',
       properties: {
         bereiche: {
           type: 'array',
-          items: { type: 'string', enum: ['stammdaten', 'annahmen', 'rechnung', 'hinweise', 'businessplan', 'vorschlaege', 'regelbasis'] },
+          items: { type: 'string', enum: ['stammdaten', 'annahmen', 'rechnung', 'hinweise', 'businessplan', 'vorschlaege', 'vorbereitung', 'regelbasis'] },
           description: 'Welche Bereiche geladen werden. Leer oder weggelassen: alle außer regelbasis.',
         },
       },
@@ -68,7 +74,7 @@ export const WERKZEUGE: BetaTool[] = [
   {
     name: 'planwert_vorschlagen',
     description:
-      'Schlägt einen Wert für die Planungsrechnung vor. Er erscheint den Gründenden als Karte zum Übernehmen, Ändern oder Verwerfen und gilt erst danach. Nur Werte vorschlagen, die die Person genannt hat. Bei Umsatz- und Kostenannahmen immer gegenargument und unguenstiger_wert angeben. Pflichtfelder je art: umsatzposition: name, menge (je Monat), preis (netto), wareneinsatz_prozent. kosten: name, betrag (je Monat). investition: name, betrag, nutzungsdauer_jahre. einmalkosten: name, betrag. finanzierung: finanzierungsart, name, betrag (bei Zuschuss je Monat) und bei Zuschuss monate, bei Darlehen laufzeit_monate und zins_prozent. entnahme: betrag (je Monat). puffer: betrag. tragbarer_verlust: betrag oder nicht_angegeben. saison: faktoren (12 Werte Jan–Dez, 1 = Durchschnitt). szenario: szenario, menge_prozent, preis_prozent, kosten_prozent, ohne_zuschuss – nur mit Werten, die die Person selbst festgelegt hat. Um einen bestehenden Wert zu ändern, ersetzt_id angeben.',
+      'Schlägt einen Wert für die Planungsrechnung vor. Er erscheint den Gründenden als Karte zum Übernehmen, Ändern oder Verwerfen und gilt erst danach. Nur Werte vorschlagen, die die Person genannt hat. Bei umsatzposition und kosten sind gegenargument und unguenstiger_wert Pflicht, bei umsatzposition zusätzlich rueckfrage_bank (eine Rückfrage aus Sicht der Hausbank zu genau dieser Annahme). Fehlt die Begründung der Person, begruendung weglassen: Die App lässt die Annahme dann nur als „ungeprüft“ übernehmen. Pflichtfelder je art: umsatzposition: name, menge (je Monat), preis (netto), wareneinsatz_prozent. kosten: name, betrag (je Monat). investition: name, betrag, nutzungsdauer_jahre. einmalkosten: name, betrag. finanzierung: finanzierungsart, name, betrag (bei Zuschuss je Monat) und bei Zuschuss monate, bei Darlehen laufzeit_monate und zins_prozent. entnahme: betrag (je Monat). puffer: betrag. tragbarer_verlust: betrag oder nicht_angegeben. saison: faktoren (12 Werte Jan–Dez, 1 = Durchschnitt). szenario: szenario, menge_prozent, preis_prozent, kosten_prozent, ohne_zuschuss – nur mit Werten, die die Person selbst festgelegt hat. Um einen bestehenden Wert zu ändern, ersetzt_id angeben.',
     input_schema: {
       type: 'object',
       properties: {
@@ -95,6 +101,7 @@ export const WERKZEUGE: BetaTool[] = [
         quelle: { type: 'string', description: 'Woher der Wert stammt, z. B. „Angebot Vermieter“, „eigene Schätzung“.' },
         gegenargument: { type: 'string', description: 'Advocatus Diaboli: Was spricht gegen den Wert?' },
         unguenstiger_wert: { type: 'string', description: 'Ein ungünstigerer Wert zum Vergleich, z. B. „70 statt 87 Stück“.' },
+        rueckfrage_bank: { type: 'string', description: 'Rückfrage aus Sicht der Hausbank zu dieser Umsatzannahme.' },
         ersetzt_id: { type: 'string', description: 'ID eines bestehenden Werts, der geändert werden soll.' },
       },
       required: ['art'],
@@ -119,18 +126,62 @@ export const WERKZEUGE: BetaTool[] = [
   {
     name: 'abschnitt_entwerfen',
     description:
-      'Legt einen Entwurf für ein Kapitel des Businessplans vor. Der Text beruht ausschließlich auf Antworten der Person, der Regelbasis und Rechenwerten der App. Ungeprüfte Annahmen im Text mit [ungeprüft] markieren und zusätzlich in ungepruefte_annahmen aufzählen. Die Person prüft, ändert oder bestätigt den Entwurf in der App. Die Zusammenfassung erst entwerfen, wenn die übrigen Abschnitte bestätigt sind.',
+      'Legt einen Entwurf für ein Kapitel des Businessplans vor, Satz für Satz mit Herkunft. herkunft je Satz: „Antwort“ (beleg: welche Antwort der Person, sinngemäß), „Regelbasis“ (beleg: Schritt-ID oder Norm), „Rechnung“ (beleg: welcher Rechenwert der App) oder „ungeprüft“ (beleg: woher die Aussage stammt, z. B. „Schätzung der Person ohne Beleg“). Eigene Aussagen ohne eine dieser Grundlagen sind nicht erlaubt. Die Person prüft, ändert oder bestätigt den Entwurf. Die Zusammenfassung erst entwerfen, wenn die übrigen Abschnitte bestätigt sind.',
     input_schema: {
       type: 'object',
       properties: {
         kapitel: { type: 'string', enum: GLIEDERUNG.map((k) => k.kapitel) },
-        text: { type: 'string' },
-        ungepruefte_annahmen: { type: 'array', items: { type: 'string' } },
+        saetze: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              text: { type: 'string' },
+              herkunft: { type: 'string', enum: [...HERKUENFTE] },
+              beleg: { type: 'string' },
+            },
+            required: ['text', 'herkunft', 'beleg'],
+            additionalProperties: false,
+          },
+        },
+        ungepruefte_annahmen: { type: 'array', items: { type: 'string' }, description: 'Weitere ungeprüfte Annahmen, auf denen der Abschnitt beruht.' },
       },
-      required: ['kapitel', 'text', 'ungepruefte_annahmen'],
+      required: ['kapitel', 'saetze'],
       additionalProperties: false,
     },
     eager_input_streaming: true,
+  },
+  {
+    name: 'rueckfrage_stellen',
+    description:
+      'Stellt eine Rückfrage aus einer festen Perspektive. Die App zeigt sie mit fester Kennzeichnung: hausbank (Kreditentscheidung), fachkundige_stelle (Tragfähigkeit, Lebenshaltung, Anlaufphase; ersetzt nicht die Stellungnahme), kundschaft (Nutzen, Preis, Kaufanlass, Erreichbarkeit; Denkanstoß ohne Marktbeleg). Erfinde keine Antworten der Kundschaft. Die Person antwortet im Dialog.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        perspektive: { type: 'string', enum: [...PERSPEKTIVEN] },
+        frage: { type: 'string' },
+        bezug: { type: 'string', description: 'Annahme oder Thema, auf das sich die Frage bezieht.' },
+      },
+      required: ['perspektive', 'frage'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'rueckmeldung_geben',
+    description:
+      'Gibt eine Rückmeldung zu einer Begründung der Person: Was ist nachvollziehbar belegt, was noch ohne Beleg? art: „Erklärung“ (allgemeine Information) oder „Anregung“ (Denkanstoß). grundlage: worauf die Rückmeldung beruht (z. B. „Angaben der Person zu Menge und Preis“, „Regelbasis P-14“). Kein Urteil über die Idee oder ihre Erfolgsaussicht.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        art: { type: 'string', enum: ['Erklärung', 'Anregung'] },
+        zu: { type: 'string', description: 'Welche Begründung oder Annahme.' },
+        grundlage: { type: 'string' },
+        mit_beleg: { type: 'array', items: { type: 'string' } },
+        ohne_beleg: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['art', 'zu', 'grundlage', 'mit_beleg', 'ohne_beleg'],
+      additionalProperties: false,
+    },
   },
 ];
 
@@ -157,8 +208,28 @@ export function pruefeEingabe(name: string, input: Roh): string | null {
   }
   if (name === 'abschnitt_entwerfen') {
     if (!GLIEDERUNG.some((k) => k.kapitel === input.kapitel)) return 'Unbekanntes Kapitel.';
-    if (!str(input.text)) return 'text fehlt.';
-    if (!Array.isArray(input.ungepruefte_annahmen)) return 'ungepruefte_annahmen fehlt (leere Liste, wenn keine).';
+    if (!Array.isArray(input.saetze) || input.saetze.length === 0) return 'saetze fehlt.';
+    for (const [i, x] of (input.saetze as Roh[]).entries()) {
+      if (!x || !str(x.text)) return `Satz ${i + 1}: text fehlt.`;
+      if (!HERKUENFTE.includes(x.herkunft as (typeof HERKUENFTE)[number])) return `Satz ${i + 1}: herkunft muss Antwort, Regelbasis, Rechnung oder ungeprüft sein.`;
+      if (!str(x.beleg)) return `Satz ${i + 1}: beleg fehlt.`;
+    }
+    if (input.ungepruefte_annahmen != null && !Array.isArray(input.ungepruefte_annahmen)) return 'ungepruefte_annahmen muss eine Liste sein.';
+    return null;
+  }
+  if (name === 'rueckfrage_stellen') {
+    if (!PERSPEKTIVEN.includes(input.perspektive as (typeof PERSPEKTIVEN)[number])) return 'Unbekannte perspektive.';
+    if (!str(input.frage)) return 'frage fehlt.';
+    return null;
+  }
+  if (name === 'rueckmeldung_geben') {
+    if (input.art !== 'Erklärung' && input.art !== 'Anregung') return 'art muss Erklärung oder Anregung sein.';
+    const f = [...(['zu', 'grundlage'] as const).filter((k) => !str(input[k]))];
+    if (!Array.isArray(input.mit_beleg)) f.push('mit_beleg' as never);
+    if (!Array.isArray(input.ohne_beleg)) f.push('ohne_beleg' as never);
+    if (f.length) return `Es fehlen: ${f.join(', ')}.`;
+    const alles = [input.zu, input.grundlage, ...(input.mit_beleg as string[]), ...(input.ohne_beleg as string[])].join(' ');
+    if (URTEIL_MUSTER.test(alles)) return 'Die Rückmeldung enthält ein Urteil über die Idee oder den Einzelfall. Benenne nur, was belegt ist und was nicht.';
     return null;
   }
   if (name === 'planwert_vorschlagen') {
@@ -167,13 +238,15 @@ export function pruefeEingabe(name: string, input: Roh): string | null {
     let f: string[] = [];
     switch (a) {
       case 'umsatzposition':
-        f = [...fehlt(['name'], str), ...fehlt(['menge', 'preis', 'wareneinsatz_prozent'], num)];
+        // A-01, A-17: Gegenargument, ungünstigerer Wert und Rückfrage aus Bankensicht sind Pflicht.
+        f = [...fehlt(['name', 'gegenargument', 'unguenstiger_wert', 'rueckfrage_bank'], str), ...fehlt(['menge', 'preis', 'wareneinsatz_prozent'], num)];
         break;
       case 'kosten':
       case 'investition':
       case 'einmalkosten':
         f = [...fehlt(['name'], str), ...fehlt(['betrag'], num)];
         if (a === 'investition') f.push(...fehlt(['nutzungsdauer_jahre'], num));
+        if (a === 'kosten') f.push(...fehlt(['gegenargument', 'unguenstiger_wert'], str));
         break;
       case 'finanzierung':
         f = [...fehlt(['name', 'finanzierungsart'], str), ...fehlt(['betrag'], num)];

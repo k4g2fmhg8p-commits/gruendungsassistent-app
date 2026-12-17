@@ -96,6 +96,7 @@ export interface Stammdaten {
   handwerk: boolean; // A-12
   elektronischeKasse: boolean; // A-13
   website: boolean; // A-14
+  ustIdNr: string; // A-14, Impressum § 5 Abs. 1 Nr. 6 DDG (falls vorhanden)
 }
 
 // Wahlfelder mit Rechtsfolge bleiben leer, bis die Gründenden sie füllen (A-03).
@@ -108,12 +109,93 @@ export interface Wahlfelder {
 
 export type AbschnittStatus = 'leer' | 'Entwurf' | 'bestätigt';
 
+// A-41: Herkunft jedes Satzes eines Abschnittsentwurfs.
+export type SatzHerkunft = 'Antwort' | 'Regelbasis' | 'Rechnung' | 'ungeprüft';
+export interface Satz {
+  text: string;
+  herkunft: SatzHerkunft;
+  beleg: string; // worauf der Satz zurückgeht
+}
+
 export interface Abschnitt {
   kapitel: string;
   text: string;
   status: AbschnittStatus;
   ungepruefteAnnahmen: string[];
   bestaetigtAm?: string;
+  saetze?: Satz[]; // fehlt, wenn die Person den Text selbst geschrieben oder geändert hat
+}
+
+// A-01, A-15, A-16: Rückfragen der KI mit fester Kennzeichnung je Perspektive.
+export type Perspektive = 'hausbank' | 'fachkundige_stelle' | 'kundschaft';
+export interface Rueckfrage {
+  id: string;
+  toolUseId: string;
+  perspektive: Perspektive;
+  frage: string;
+  bezug?: string;
+  schritt: string; // Leitfaden-Schritt, in dem sie gestellt wurde
+  zeit: string;
+}
+
+// A-23: Rückmeldung zu einer Begründung, mit Grundlage und Kennzeichnung.
+export interface Rueckmeldung {
+  id: string;
+  toolUseId: string;
+  art: 'Erklärung' | 'Anregung';
+  zu: string;
+  grundlage: string;
+  mitBeleg: string[];
+  ohneBeleg: string[];
+  zeit: string;
+}
+
+// A-25: Gewichtungsraster ohne Gesamtpunktzahl.
+export interface Raster {
+  kriterien: { name: string; gewicht: number }[]; // Gewicht 1–5, von der Person
+  optionen: string[];
+  notizen: Record<string, string>; // "kriterium|option" -> Notiz der Person
+}
+
+// A-27: selbst buchen oder Steuerberatung.
+export interface Buchhaltung {
+  kompetenz: string;
+  zeit: string;
+  kosten: string;
+  entscheidung: '' | 'selbst buchen' | 'Steuerberatung beauftragen' | 'gemischt';
+  begruendung: string;
+  entschiedenAm?: string;
+}
+
+// A-13: Angaben für die Mitteilung nach § 146a Abs. 4 AO.
+export interface Kasse {
+  tseArt: string;
+  systemArt: string;
+  anzahl: string;
+  seriennummer: string;
+  anschaffung: string; // JJJJ-MM-TT
+  ausserbetrieb: string;
+}
+
+export interface Vorbereitung {
+  bankAntworten: Record<string, string>; // A-26
+  stelleAntworten: Record<string, string>; // A-15
+  kundenAntworten: Record<string, string>; // A-16
+  risiken: Record<string, string>; // A-21, A-26: Risikofeld -> Maßnahme der Person
+  standort: Raster;
+  name: Raster;
+  buchhaltung: Buchhaltung;
+  kasse: Kasse;
+}
+
+// A-37: Protokoll jeder Übermittlung an den Modellanbieter.
+export interface Weitergabe {
+  zeit: string;
+  empfaenger: string;
+  modell: string;
+  anfragen: number;
+  eingabeToken: number;
+  rechtsgrundlage: string;
 }
 
 // Vorschläge der KI warten auf eine Entscheidung der Gründenden (A-17, A-22, A-36).
@@ -130,6 +212,7 @@ export type VorschlagArt =
   | 'szenario'
   | 'stammdaten'
   | 'abschnitt';
+
 
 export type VorschlagEntscheidung = 'offen' | 'übernommen' | 'geändert' | 'verworfen';
 

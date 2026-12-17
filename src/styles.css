@@ -218,3 +218,23 @@ table.vorschau td:first-child { color: var(--leise); width: 40%; }
   .zs-punkt { width: 26px; height: 26px; }
   .zs-leiste li::before { top: 13px; }
 }
+
+/* Erweiterungen: Fristen, Prüfhinweise, feste Karten, Vorbereitung */
+.fristband { margin: 0 1rem 0.5rem; padding: 0.45rem 0.75rem; background: var(--gelb-hell); color: var(--text); border-left: 4px solid var(--gelb); border-radius: 6px; font-size: 0.92rem; }
+.fristband div + div { margin-top: 0.2rem; }
+.pruefhinweis { margin-top: 0.5rem; padding: 0.35rem 0.6rem; background: var(--gelb-hell); border-left: 3px solid var(--gelb); border-radius: 6px; }
+.karte.ausloeser { border-left: 4px solid var(--akzent); background: var(--flaeche); }
+.karte.ausloeser.kompakt { margin-left: 1.5rem; }
+.karte.rueckfrage { border-left: 4px solid var(--ki); }
+.karte.rueckfrage.kundschaft { border-left-color: var(--gelb); }
+.karte.rueckmeldung { border-left: 4px solid var(--blau); }
+.saetze { margin: 0.25rem 0; padding-left: 1.3rem; }
+.saetze li { margin: 0.2rem 0; }
+.saetze li.ungeprueft { background: var(--gelb-hell); border-radius: 4px; }
+.feldzeile.frage { grid-template-columns: 1fr; }
+.feldzeile.frage textarea { width: 100%; }
+.raster input, .raster select { width: 100%; min-width: 6rem; }
+details.entwurf > summary { cursor: pointer; list-style: none; }
+details.entwurf > summary::-webkit-details-marker { display: none; }
+tr.blass td { opacity: 0.55; }
+tr.neg td:first-child { color: var(--rot); font-weight: 600; }

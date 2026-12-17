@@ -2,7 +2,11 @@ import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages
 import { useEffect, useRef, useState } from 'react';
 import { BEGRUESSUNG } from '../prompt';
 import { neueErkennung, spracheingabeVerfuegbar, vorlesen } from '../sprache';
-import type { Status, Vorschlag } from '../types';
+import { erkenneAusloeser } from '../vorbereitung';
+import { moeglicheFallbewertung, unbekannteNormen } from '../pruefung';
+import type { Rueckfrage, Rueckmeldung, Status, Vorschlag } from '../types';
+import { RueckfrageKarte, RueckmeldungKarte } from './Karten';
+import { AusloeserInhalt } from './Vorbereitung';
 import { Markdown } from './Markdown';
 import { VorschlagKarte } from './VorschlagKarte';
 
@@ -14,11 +18,15 @@ const WERKZEUG_TEXT: Record<string, string> = {
   planwert_vorschlagen: 'bereitet einen Planwert vor',
   angabe_vorschlagen: 'bereitet eine Angabe vor',
   abschnitt_entwerfen: 'entwirft einen Abschnitt',
+  rueckfrage_stellen: 'formuliert eine Rückfrage',
+  rueckmeldung_geben: 'formuliert eine Rückmeldung',
 };
 
 interface Props {
   verlauf: BetaMessageParam[];
   vorschlaege: Vorschlag[];
+  rueckfragen: Rueckfrage[];
+  rueckmeldungen: Rueckmeldung[];
   laeuft: boolean;
   liveText: string;
   liveDenken: string;
@@ -153,7 +161,7 @@ export function Chat(p: Props) {
   );
 }
 
-function Nachricht({ m, vorschlaege, entscheide, denkwegZeigen }: { m: BetaMessageParam } & Props) {
+function Nachricht({ m, vorschlaege, rueckfragen, rueckmeldungen, entscheide, denkwegZeigen }: { m: BetaMessageParam } & Props) {
   const bloecke = typeof m.content === 'string' ? [{ type: 'text' as const, text: m.content }] : (m.content ?? []);
   if (m.role === 'user') {
     const texte = bloecke.filter((b) => b.type === 'text') as { type: 'text'; text: string }[];
@@ -167,9 +175,14 @@ function Nachricht({ m, vorschlaege, entscheide, denkwegZeigen }: { m: BetaMessa
               {b.text.replace(STATUS_PRAEFIX, '').trim()}
             </details>
           ) : (
-            <div key={i} className="nachricht du">
-              <span className="badge du">Du</span>
-              <Markdown text={b.text} />
+            <div key={i}>
+              <div className="nachricht du">
+                <span className="badge du">Du</span>
+                <Markdown text={b.text} />
+              </div>
+              {erkenneAusloeser(b.text).map((a) => (
+                <AusloeserInhalt key={a.id} id={a.id} kompakt />
+              ))}
             </div>
           ),
         )}
@@ -177,6 +190,8 @@ function Nachricht({ m, vorschlaege, entscheide, denkwegZeigen }: { m: BetaMessa
     );
   }
   const sprechtext = bloecke.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n');
+  const fremdeNormen = unbekannteNormen(sprechtext);
+  const fall = moeglicheFallbewertung(sprechtext);
   return (
     <div className="nachricht ki">
       <span className="badge ki">KI-Assistent</span>
@@ -195,6 +210,10 @@ function Nachricht({ m, vorschlaege, entscheide, denkwegZeigen }: { m: BetaMessa
         if (b.type === 'tool_use') {
           const v = vorschlaege.find((x) => x.toolUseId === b.id);
           if (v) return <VorschlagKarte key={b.id} v={v} entscheide={entscheide} />;
+          const rf = rueckfragen.find((x) => x.toolUseId === b.id);
+          if (rf) return <RueckfrageKarte key={b.id} r={rf} />;
+          const rm = rueckmeldungen.find((x) => x.toolUseId === b.id);
+          if (rm) return <RueckmeldungKarte key={b.id} r={rm} />;
           return (
             <div key={i} className="klein werkzeug">
               ⟳ {WERKZEUG_TEXT[b.name] ?? b.name}
@@ -203,6 +222,16 @@ function Nachricht({ m, vorschlaege, entscheide, denkwegZeigen }: { m: BetaMessa
         }
         return null;
       })}
+      {fremdeNormen.length > 0 && (
+        <div className="pruefhinweis klein" data-testid="normhinweis">
+          Prüfhinweis der App: {fremdeNormen.join(', ')} steht nicht in der Regelbasis der App. Prüfe die Angabe selbst auf gesetze-im-internet.de.
+        </div>
+      )}
+      {fall && (
+        <div className="pruefhinweis klein" data-testid="fallhinweis">
+          Prüfhinweis der App: „{fall}“ klingt nach einer Bewertung deines Einzelfalls. Die App bewertet keine Einzelfälle. Kläre das mit der zuständigen Stelle oder Fachleuten.
+        </div>
+      )}
     </div>
   );
 }

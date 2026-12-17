@@ -6,10 +6,16 @@ import type {
   Einstellungen,
   Plan,
   Protokolleintrag,
+  Raster,
+  Rueckfrage,
+  Rueckmeldung,
+  Satz,
   Stammdaten,
   Status,
+  Vorbereitung,
   Vorschlag,
   Wahlfelder,
+  Weitergabe,
 } from './types';
 
 export interface AppState {
@@ -26,7 +32,26 @@ export interface AppState {
   nutzung: { input: number; output: number; cacheRead: number; anfragen: number };
   offeneMeldungen: string[]; // Änderungen der Gründenden, die die KI noch nicht kennt
   leitfaden: { aktuell: string; erledigt: string[] }; // geführter Ablauf (Zeitstrahl)
+  rueckfragen: Rueckfrage[]; // A-01, A-15, A-16
+  rueckmeldungen: Rueckmeldung[]; // A-23
+  vorbereitung: Vorbereitung;
+  planGeaendertAm?: string; // A-10: letzte Änderung an der Planungsrechnung
+  einwilligung?: string; // A-37: Zeitpunkt der Einwilligung in die Übermittlung
+  weitergaben: Weitergabe[]; // A-37
 }
+
+const leeresRaster = (kriterien: string[]): Raster => ({ kriterien: kriterien.map((name) => ({ name, gewicht: 0 })), optionen: [], notizen: {} });
+
+export const leereVorbereitung = (): Vorbereitung => ({
+  bankAntworten: {},
+  stelleAntworten: {},
+  kundenAntworten: {},
+  risiken: {},
+  standort: leeresRaster(['Erreichbarkeit für Kundschaft', 'Miete und Nebenkosten', 'Laufkundschaft', 'Fläche und Ausstattung', 'Wettbewerb in der Nähe']),
+  name: leeresRaster(['Verständlichkeit', 'Unterscheidbarkeit', 'Freie Domain', 'Keine fremden Marken- oder Namensrechte (selbst recherchiert)']),
+  buchhaltung: { kompetenz: '', zeit: '', kosten: '', entscheidung: '', begruendung: '' },
+  kasse: { tseArt: '', systemArt: '', anzahl: '', seriennummer: '', anschaffung: '', ausserbetrieb: '' },
+});
 
 const STATE_KEY = 'gruendungsassistent.state.v1';
 const SETTINGS_KEY = 'gruendungsassistent.settings.v1';
@@ -62,6 +87,7 @@ export const leererZustand = (): AppState => ({
     handwerk: false,
     elektronischeKasse: false,
     website: false,
+    ustIdNr: '',
   },
   wahlfelder: { rechtsform: '', kleinunternehmer: '', gewinnermittlung: '', krankenversicherung: '' },
   abschnitte: GLIEDERUNG.map((k) => ({ kapitel: k.kapitel, text: '', status: 'leer', ungepruefteAnnahmen: [] })),
@@ -71,6 +97,10 @@ export const leererZustand = (): AppState => ({
   nutzung: { input: 0, output: 0, cacheRead: 0, anfragen: 0 },
   offeneMeldungen: [],
   leitfaden: { aktuell: 'idee', erledigt: [] },
+  rueckfragen: [],
+  rueckmeldungen: [],
+  vorbereitung: leereVorbereitung(),
+  weitergaben: [],
 });
 
 export const standardEinstellungen = (): Einstellungen => ({
@@ -102,7 +132,13 @@ function schreiben(key: string, wert: unknown) {
 export function ladeZustand(): AppState {
   const s = lesen<AppState>(STATE_KEY);
   if (!s || s.version !== 1) return leererZustand();
-  return { ...leererZustand(), ...s };
+  return ergaenze(s);
+}
+
+// Ältere Stände um neue Felder ergänzen.
+export function ergaenze(s: AppState): AppState {
+  const l = leererZustand();
+  return { ...l, ...s, stammdaten: { ...l.stammdaten, ...s.stammdaten }, vorbereitung: { ...l.vorbereitung, ...(s.vorbereitung ?? {}) } };
 }
 
 export const speichereZustand = (s: AppState) => schreiben(STATE_KEY, s);
@@ -198,15 +234,19 @@ export function wendeVorschlagAn(s: AppState, v: Vorschlag, daten: Record<string
     }
     case 'abschnitt': {
       const kapitel = t('kapitel');
+      const saetze = geaendert ? undefined : (daten.saetze as Satz[] | undefined);
+      const text = saetze ? saetzeText(saetze) : t('text') || saetzeText((daten.saetze as Satz[]) ?? []);
+      const ungeprueft = [
+        ...((daten.ungepruefte_annahmen as string[]) ?? []),
+        ...(saetze ?? []).filter((x) => x.herkunft === 'ungeprüft').map((x) => `${x.text} (Herkunft: ${x.beleg})`),
+      ];
       const abschnitte = s.abschnitte.map((a) =>
-        a.kapitel === kapitel
-          ? { ...a, text: t('text'), status: 'bestätigt' as const, bestaetigtAm: jetzt(), ungepruefteAnnahmen: (daten.ungepruefte_annahmen as string[]) ?? [] }
-          : a,
+        a.kapitel === kapitel ? { ...a, text, saetze, status: 'bestätigt' as const, bestaetigtAm: jetzt(), ungepruefteAnnahmen: [...new Set(ungeprueft)] } : a,
       );
       return { ...s, abschnitte };
     }
   }
-  return { ...s, plan };
+  return { ...s, plan, planGeaendertAm: jetzt() };
 }
 
 // Direkte Änderungen der Gründenden an einer Annahme (Status umschalten oder löschen).
@@ -232,5 +272,7 @@ export function aendereAnnahme(s: AppState, id: string, aktion: 'status' | 'loes
     if (w && w.id === id) p.szenarien = { ...p.szenarien, [n]: aktion === 'loeschen' ? undefined : umschalten(w) };
   }
   const text = aktion === 'loeschen' ? `Annahme ${name} (${id}) von der Person gelöscht.` : `Status der Annahme ${name} (${id}) von der Person umgeschaltet.`;
-  return protokolliere({ ...s, plan: p, offeneMeldungen: [...s.offeneMeldungen, text] }, text);
+  return protokolliere({ ...s, plan: p, planGeaendertAm: jetzt(), offeneMeldungen: [...s.offeneMeldungen, text] }, text);
 }
+
+export const saetzeText = (saetze: Satz[]) => saetze.map((x) => (x.herkunft === 'ungeprüft' ? `${x.text} [ungeprüft]` : x.text)).join(' ');

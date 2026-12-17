@@ -7,7 +7,11 @@ export const REGELBASIS_STAND = '12/2026 (Referenzablauf der Masterarbeit, nicht
 export interface Norm {
   label: string;
   url: string;
+  abgerufen?: string; // A-38: Datum, an dem die Fundstelle zuletzt aufgerufen wurde
 }
+
+// Datum der letzten Prüfung der Fundstellen auf gesetze-im-internet.de (alle verlinkten Paragrafen).
+export const NORMEN_ABGERUFEN = '17.12.2026';
 
 export type Phase = 'Orientierung' | 'Planung und Finanzierung' | 'Formalisierung' | 'Start';
 export const PHASEN: Phase[] = ['Orientierung', 'Planung und Finanzierung', 'Formalisierung', 'Start'];
@@ -24,9 +28,10 @@ export interface Schritt {
   hinweis?: string;
 }
 
-const g = (gesetz: string, para: string, label: string): Norm => ({
+export const g = (gesetz: string, para: string, label: string): Norm => ({
   label,
   url: `https://www.gesetze-im-internet.de/${gesetz}/__${para}.html`,
+  abgerufen: NORMEN_ABGERUFEN,
 });
 
 export const SCHRITTE: Schritt[] = [
@@ -48,7 +53,7 @@ export const SCHRITTE: Schritt[] = [
     normen: [g('hgb', '19', '§ 19 Abs. 1 Nr. 1 HGB'), g('ddg', '5', '§ 5 Abs. 1 DDG')], zone: 'a · b · c',
     hinweis: 'Der Zusatz „e. K.“ ist eingetragenen Kaufleuten vorbehalten.',
   },
-  { id: 'P-05', phase: 'Planung und Finanzierung', titel: 'Standort, Mietvertrag, baurechtliche Nutzung', stelle: 'Gründende, Vermietende, Bauaufsicht', normen: [], zone: 'b · c', hinweis: 'Vor Unterschrift: Finanzierung geklärt? Nutzung baurechtlich zulässig?' },
+  { id: 'P-05', phase: 'Planung und Finanzierung', titel: 'Standort, Mietvertrag, baurechtliche Nutzung', stelle: 'Gründende, Vermietende, Bauaufsicht', normen: [], zone: 'b · c', hinweis: 'Vor Unterschrift: Finanzierung geklärt? Nutzung baurechtlich zulässig? Prüfpunkte für Miet-, Kredit- und Versicherungsverträge stehen im Tab „Vorbereitung“.' },
   { id: 'P-06', phase: 'Planung und Finanzierung', titel: 'Businessplan', stelle: 'Gründende; Adressaten Hausbank und fachkundige Stelle', normen: [], zone: 'a · b' },
   { id: 'P-07a', phase: 'Planung und Finanzierung', titel: 'Planungsrechnung: Annahmen der Umsatzschätzung', stelle: 'Gründende', normen: [], zone: 'b' },
   { id: 'P-07b', phase: 'Planung und Finanzierung', titel: 'Planungsrechnung: Kapitalbedarf, Rentabilität, Liquidität', stelle: 'Gründende, ggf. Steuerberatung', normen: [], zone: 'a' },
@@ -68,12 +73,12 @@ export const SCHRITTE: Schritt[] = [
   {
     id: 'P-11', phase: 'Formalisierung', titel: 'Gewerbeanzeige', stelle: 'Gewerbeamt, meist über das Landesportal', frist: 'Mit Beginn des Gewerbes',
     normen: [g('gewo', '14', '§ 14 Abs. 1 und 8 GewO')], zone: 'a · c',
-    hinweis: 'Das Gewerbeamt leitet Daten an andere Stellen weiter. Ob das eine eigene Meldung ersetzt, regelt die jeweilige Norm.',
+    hinweis: 'Allgemein gilt: Nach § 138 Abs. 1 Satz 1 AO unterrichtet die Gemeinde das Finanzamt über die Eröffnung. Den Fragebogen zur steuerlichen Erfassung (§ 138 Abs. 1b AO) und die Meldung an die Berufsgenossenschaft ersetzt das nicht.',
   },
   {
     id: 'P-12', phase: 'Formalisierung', titel: 'Handwerk: Eintragung in die Handwerksrolle bzw. Anzeige', stelle: 'Handwerkskammer',
     frist: 'Anzeige zulassungsfreier oder handwerksähnlicher Gewerbe unverzüglich', normen: [g('hwo', '7', '§ 7 Abs. 1a HwO'), g('hwo', '18', '§ 18 Abs. 1 HwO')],
-    zone: 'a · c', bedingung: 'handwerk', hinweis: 'Ob deine Tätigkeit zulassungspflichtig ist, klärst du mit der Handwerkskammer.',
+    zone: 'a · c', bedingung: 'handwerk', hinweis: 'Zwei Wege: Zulassungspflichtige Handwerke (Anlage A HwO) werden in die Handwerksrolle eingetragen (§ 7 HwO). Zulassungsfreie und handwerksähnliche Gewerbe (Anlage B) zeigst du der Handwerkskammer unverzüglich an (§ 18 HwO). Welcher Weg gilt, klärst du mit der Handwerkskammer. Unterlagen stellt die App im Tab „Formulare“ zusammen.',
   },
   { id: 'P-13', phase: 'Formalisierung', titel: 'Zugehörigkeit zu IHK bzw. HWK, Beiträge einplanen', stelle: 'IHK, HWK', normen: [g('ihkg', '2', '§ 2 Abs. 1 IHKG'), g('hwo', '90', '§ 90 Abs. 2 HwO')], zone: 'a' },
   {
@@ -83,7 +88,7 @@ export const SCHRITTE: Schritt[] = [
   },
   { id: 'P-15', phase: 'Formalisierung', titel: 'Meldung an die Berufsgenossenschaft', stelle: 'Berufsgenossenschaft', frist: 'Binnen einer Woche nach Eröffnung', normen: [g('sgb_7', '192', '§ 192 Abs. 1 SGB VII')], zone: 'a' },
   { id: 'P-16', phase: 'Formalisierung', titel: 'Betriebliche Versicherungen', stelle: 'Versicherer, Versicherungsberatung', normen: [g('gewo', '34d', '§ 34d GewO')], zone: 'b · c', hinweis: 'Der Assistent nennt Risikofelder, keine Produkte.' },
-  { id: 'P-17', phase: 'Formalisierung', titel: 'Geschäftskonto (optional)', stelle: 'Bank', normen: [], zone: 'c', hinweis: 'Eine Kreditlinie ist ein Darlehen.' },
+  { id: 'P-17', phase: 'Formalisierung', titel: 'Geschäftskonto (optional)', stelle: 'Bank', normen: [], zone: 'c', hinweis: 'Eine Kreditlinie ist ein Darlehen. Vergleichbare Merkmale stehen im Tab „Vorbereitung“.' },
   {
     id: 'P-19', phase: 'Start', titel: 'Buchhaltung bzw. Steuerberatung; Mitteilung eines elektronischen Aufzeichnungssystems',
     stelle: 'Steuerberatung, Finanzamt', normen: [g('stberg', '6', '§ 6 Abs. 1 Nr. 1 StBerG'), g('ao_1977', '146a', '§ 146a Abs. 1, 2 und 4 AO')], zone: 'a · b · c',

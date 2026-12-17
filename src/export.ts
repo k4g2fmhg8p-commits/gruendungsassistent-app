@@ -1,6 +1,8 @@
 // Exporte: Businessplan und Übergabepaket (A-29) als Markdown.
 import { annahmenListe, eur, monatName, rechne } from './rechnung';
-import { REGELBASIS_STAND } from './regelbasis';
+import { NORMEN_ABGERUFEN, REGELBASIS_STAND } from './regelbasis';
+import { BANKFRAGEN, BUCHHALTUNG_KRITERIEN, RISIKOFELDER, fristen } from './vorbereitung';
+import { impressum } from './components/Formulare';
 import type { AppState } from './store';
 
 export function herunterladen(name: string, inhalt: string, typ = 'text/markdown') {
@@ -33,6 +35,17 @@ export function businessplanMarkdown(s: AppState): string {
   liste.forEach((a) => z.push(`| ${a.bereich} | ${a.name} | ${a.wert} | ${a.status} | ${a.quelle ?? ''} |`));
   const ungeprueft = [...liste.filter((a) => a.status === 'ungeprüft').map((a) => `${a.name} (${a.wert})`), ...s.abschnitte.flatMap((a) => a.ungepruefteAnnahmen)];
   z.push('', '## Ungeprüfte Annahmen', '', ...(ungeprueft.length ? ungeprueft.map((u) => `- ${u}`) : ['Keine.']), '');
+  const mitHerkunft = s.abschnitte.filter((a) => a.saetze?.length);
+  if (mitHerkunft.length) {
+    z.push('## Anhang: Herkunft der Sätze', '');
+    mitHerkunft.forEach((a) => {
+      z.push(`**${a.kapitel}**`, '');
+      a.saetze!.forEach((x, i) => z.push(`${i + 1}. ${x.text} _(${x.herkunft}: ${x.beleg})_`));
+      z.push('');
+    });
+    const selbst = s.abschnitte.filter((a) => a.text && !a.saetze).map((a) => a.kapitel);
+    if (selbst.length) z.push(`Von der Gründerin bzw. dem Gründer selbst geschrieben oder geändert: ${selbst.join(', ')}.`, '');
+  }
   z.push('---', 'Erstellt mit einem KI-gestützten Gründungsassistenten (Prototyp). Die Inhalte beruhen auf den Angaben der Gründerin bzw. des Gründers.');
   return z.join('\n');
 }
@@ -78,10 +91,57 @@ export function uebergabeMarkdown(s: AppState): string {
     '',
     feld('Wahl (Wahlfeld)', w.krankenversicherung).replace(/^\| /, '- ').replace(/ \|$/, ''),
     '',
+    ...(sd.elektronischeKasse
+      ? [
+          '## Mitteilung des elektronischen Aufzeichnungssystems',
+          '',
+          `Übermittlungsweg: Datenfernübertragung an das Finanzamt (amtlicher Datensatz). Frist: innerhalb eines Monats nach Anschaffung oder Außerbetriebnahme (§ 146a Abs. 4 AO)${fristen('', { bezugAlg: false, kasseAngeschafft: s.vorbereitung.kasse.anschaffung })[0] ? `, hier bis ${fristen('', { bezugAlg: false, kasseAngeschafft: s.vorbereitung.kasse.anschaffung })[0].datum.toLocaleDateString('de-DE')}` : ''}.`,
+          '',
+          '| Feld | Inhalt |',
+          '|---|---|',
+          feld('1. Name', sd.name),
+          feld('2. Steuernummer', '_trägst du selbst ein_'),
+          feld('3. Art der Sicherheitseinrichtung', s.vorbereitung.kasse.tseArt),
+          feld('4. Art des Aufzeichnungssystems', s.vorbereitung.kasse.systemArt),
+          feld('5. Anzahl', s.vorbereitung.kasse.anzahl),
+          feld('6. Seriennummer', s.vorbereitung.kasse.seriennummer),
+          feld('7. Anschaffung', s.vorbereitung.kasse.anschaffung),
+          feld('8. Außerbetriebnahme', s.vorbereitung.kasse.ausserbetrieb),
+          '',
+        ]
+      : []),
+    ...(sd.website ? ['## Impressum (Entwurf, § 5 Abs. 1 DDG)', '', '```', impressum(sd) || '–', '```', ''] : []),
+    '## Fristen nach deinen Angaben',
+    '',
+    ...(() => {
+      const f = fristen(sd.beginn, { bezugAlg: sd.bezugAlg, kasseAngeschafft: sd.elektronischeKasse ? s.vorbereitung.kasse.anschaffung : '' });
+      return f.length ? f.map((x) => `- ${x.vorher ? 'vor' : 'bis'} ${x.datum.toLocaleDateString('de-DE')}: ${x.titel} (${x.norm.label})${s.erledigt[x.schritt] ? ', erledigt' : ''}`) : ['- Beginn der Tätigkeit noch nicht angegeben'];
+    })(),
+    '',
+    '## Vorbereitung Bankgespräch',
+    '',
+    ...BANKFRAGEN.map((b) => `- ${b.frage} — ${s.vorbereitung.bankAntworten[b.id]?.trim() || '_offen_'}`),
+    '',
+    '| Risikofeld | Maßnahme |',
+    '|---|---|',
+    ...RISIKOFELDER.map((r) => `| ${r} | ${s.vorbereitung.risiken[r]?.trim() || '_offen_'} |`),
+    '',
+    '## Buchhaltung',
+    '',
+    ...BUCHHALTUNG_KRITERIEN.map((k) => `- ${k.titel}: ${s.vorbereitung.buchhaltung[k.key] || '_offen_'}`),
+    `- Entscheidung: ${s.vorbereitung.buchhaltung.entscheidung || '_offen_'}`,
+    `- Begründung: ${s.vorbereitung.buchhaltung.begruendung || '_offen_'}`,
+    '',
+    '## Weitergabeprotokoll',
+    '',
+    ...(s.weitergaben.length
+      ? s.weitergaben.map((w) => `- ${new Date(w.zeit).toLocaleString('de-DE')}: an ${w.empfaenger}, Modell ${w.modell}, ${w.anfragen} Anfrage(n). Grundlage: ${w.rechtsgrundlage}`)
+      : ['- keine Übermittlung']),
+    '',
     '## Prüfprotokoll',
     '',
     ...(s.protokoll.length ? s.protokoll.map((p) => `- ${new Date(p.zeit).toLocaleString('de-DE')}: ${p.text}`) : ['- keine Einträge']),
     '',
-    `Regelbasis: Stand ${REGELBASIS_STAND}. Normen vor Abgabe im Wortlaut prüfen.`,
+    `Regelbasis: Stand ${REGELBASIS_STAND}. Fundstellen auf gesetze-im-internet.de, abgerufen am ${NORMEN_ABGERUFEN}. Normen vor Abgabe im Wortlaut prüfen.`,
   ].join('\n');
 }

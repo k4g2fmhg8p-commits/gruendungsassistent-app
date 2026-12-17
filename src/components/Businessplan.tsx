@@ -3,6 +3,7 @@ import { annahmenListe } from '../rechnung';
 import { GLIEDERUNG } from '../regelbasis';
 import type { Abschnitt, Plan } from '../types';
 import { Markdown } from './Markdown';
+import { SatzListe } from './VorschlagKarte';
 
 interface Props {
   abschnitte: Abschnitt[];
@@ -11,9 +12,11 @@ interface Props {
   frageKI: (text: string) => void;
   kiBereit: boolean;
   exportiere: () => void;
+  veraltet: string[];
+  bankunterlagen: { label: string; ok: boolean; hinweis?: string }[];
 }
 
-export function Businessplan({ abschnitte, plan, setzeAbschnitt, frageKI, kiBereit, exportiere }: Props) {
+export function Businessplan({ abschnitte, plan, setzeAbschnitt, frageKI, kiBereit, exportiere, veraltet, bankunterlagen }: Props) {
   const [bearbeite, setBearbeite] = useState<string | null>(null);
   const [text, setText] = useState('');
   const ungeprueft = [
@@ -33,11 +36,25 @@ export function Businessplan({ abschnitte, plan, setzeAbschnitt, frageKI, kiBere
         Jeder Abschnitt entsteht als Entwurf aus deinen Antworten und gilt erst, wenn du ihn bestätigst. Stand: {fertig} von {ohneZusammenfassung.length} Kapiteln bestätigt.
       </p>
 
+      {veraltet.map((v) => (
+        <p key={v} className="warnbox klein" data-testid="veraltet">{v}</p>
+      ))}
+
       <h3>Checkliste Pflichtteile</h3>
       <ul className="checkliste">
         {abschnitte.map((a) => (
           <li key={a.kapitel} className={a.status === 'bestätigt' ? 'ok' : a.status === 'Entwurf' ? 'halb' : 'fehlt'}>
             {a.kapitel}: {a.status === 'leer' ? 'fehlt' : a.status}
+          </li>
+        ))}
+      </ul>
+
+      <h3>Unterlagen für die Bank</h3>
+      <p className="klein">Die App prüft nur, ob etwas vorliegt, nicht den Inhalt. Sie ergänzt nichts.</p>
+      <ul className="checkliste">
+        {bankunterlagen.map((b) => (
+          <li key={b.label} className={b.ok ? 'ok' : 'fehlt'}>
+            {b.label}: {b.ok ? 'liegt vor' : b.hinweis ?? 'fehlt'}
           </li>
         ))}
       </ul>
@@ -63,7 +80,17 @@ export function Businessplan({ abschnitte, plan, setzeAbschnitt, frageKI, kiBere
               </>
             ) : (
               <>
-                {a.text ? <div className="entwurf"><Markdown text={a.text} /></div> : <p className="klein">Noch kein Text.</p>}
+                {a.saetze ? (
+                  <details className="entwurf">
+                    <summary><Markdown text={a.text} /></summary>
+                    <div className="klein">Herkunft je Satz:</div>
+                    <SatzListe saetze={a.saetze} />
+                  </details>
+                ) : a.text ? (
+                  <div className="entwurf"><Markdown text={a.text} /></div>
+                ) : (
+                  <p className="klein">Noch kein Text.</p>
+                )}
                 {a.ungepruefteAnnahmen.length > 0 && <div className="klein">Ungeprüft: {a.ungepruefteAnnahmen.join('; ')}</div>}
                 <div className="knoepfe">
                   <button onClick={() => { setBearbeite(a.kapitel); setText(a.text); }}>{a.text ? 'Bearbeiten' : 'Selbst schreiben'}</button>

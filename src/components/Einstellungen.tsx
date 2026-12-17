@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Einstellungen as E } from '../types';
+import type { Einstellungen as E, Weitergabe } from '../types';
 
 interface Props {
   e: E;
@@ -10,6 +10,9 @@ interface Props {
   sichern: () => void;
   laden: (datei: File) => void;
   nutzung: { input: number; output: number; cacheRead: number; anfragen: number };
+  einwilligung?: string;
+  weitergaben: Weitergabe[];
+  widerrufen: () => void;
 }
 
 export function Einstellungen(p: Props) {
@@ -70,6 +73,32 @@ export function Einstellungen(p: Props) {
         <p className="klein">
           Dein Arbeitsstand bleibt in diesem Browser. Die Dialoginhalte gehen zur Verarbeitung an die Anthropic API (USA). Gib bitte keine Steuer-ID, Bankverbindung oder Gesundheitsdaten ein. Zum Ausprobieren eignen sich fiktive Angaben.
         </p>
+
+        <h3>Einwilligung und Weitergabeprotokoll</h3>
+        <p className="klein">
+          {p.einwilligung ? (
+            <>
+              Einwilligung in die Übermittlung erteilt am {new Date(p.einwilligung).toLocaleString('de-DE')}.{' '}
+              <button className="link" onClick={p.widerrufen}>Widerrufen</button>
+            </>
+          ) : (
+            'Keine Einwilligung erteilt. Vor der ersten Nachricht fragt die App danach.'
+          )}
+        </p>
+        {p.weitergaben.length > 0 ? (
+          <details>
+            <summary className="klein">{p.weitergaben.length} Übermittlungen protokolliert</summary>
+            <ul className="hinweise klein">
+              {p.weitergaben.map((w) => (
+                <li key={w.zeit}>
+                  {new Date(w.zeit).toLocaleString('de-DE')}: an {w.empfaenger}, Modell {w.modell}, {w.anfragen} Anfrage(n), {w.eingabeToken.toLocaleString('de-DE')} Eingabe-Token. Grundlage: {w.rechtsgrundlage}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : (
+          <p className="klein">Noch keine Übermittlung.</p>
+        )}
 
         <h3>Arbeitsstand</h3>
         <div className="knoepfe">
