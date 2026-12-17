@@ -25,6 +25,7 @@ export interface AppState {
   protokoll: Protokolleintrag[]; // Prüfprotokoll für das Übergabepaket (A-29)
   nutzung: { input: number; output: number; cacheRead: number; anfragen: number };
   offeneMeldungen: string[]; // Änderungen der Gründenden, die die KI noch nicht kennt
+  leitfaden: { aktuell: string; erledigt: string[] }; // geführter Ablauf (Zeitstrahl)
 }
 
 const STATE_KEY = 'gruendungsassistent.state.v1';
@@ -69,6 +70,7 @@ export const leererZustand = (): AppState => ({
   protokoll: [],
   nutzung: { input: 0, output: 0, cacheRead: 0, anfragen: 0 },
   offeneMeldungen: [],
+  leitfaden: { aktuell: 'idee', erledigt: [] },
 });
 
 export const standardEinstellungen = (): Einstellungen => ({
@@ -77,6 +79,7 @@ export const standardEinstellungen = (): Einstellungen => ({
   effort: 'medium',
   intensitaet: 'normal',
   denkwegZeigen: true,
+  vorlesen: false,
 });
 
 function lesen<T>(key: string): T | null {

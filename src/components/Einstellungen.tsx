@@ -57,6 +57,11 @@ export function Einstellungen(p: Props) {
           <span>Denkweg anzeigen</span>
           <input type="checkbox" checked={e.denkwegZeigen} onChange={(ev) => setE({ ...e, denkwegZeigen: ev.target.checked })} />
         </label>
+        <label className="feldzeile">
+          <span>Antworten automatisch vorlesen</span>
+          <input type="checkbox" checked={e.vorlesen} onChange={(ev) => setE({ ...e, vorlesen: ev.target.checked })} />
+        </label>
+        <p className="klein">Spracheingabe und Vorlesen nutzen die Sprachfunktionen deines Browsers bzw. Geräts (bei Safari: Apple). Die Spracheingabe gibt es nicht in jedem Browser.</p>
         <div className="knoepfe">
           <button className="primaer" onClick={() => { p.speichern(e); p.schliessen(); }}>Speichern</button>
         </div>

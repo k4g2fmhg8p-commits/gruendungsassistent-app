@@ -185,3 +185,36 @@ table.vorschau td:first-child { color: var(--leise); width: 40%; }
   .checkliste { columns: 1; }
   .tab-inhalt, .verlauf { padding: 0.75rem 1rem; }
 }
+
+.zeitstrahl { background: var(--flaeche); border-bottom: 1px solid var(--linie); padding: 0.5rem 1rem 0.6rem; }
+.zs-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
+.zs-titel { font-weight: 650; font-size: 1.05rem; }
+.zs-leiste { list-style: none; display: flex; padding: 0; margin: 0.5rem 0 0; overflow-x: auto; }
+.zs-leiste li { flex: 1 0 auto; position: relative; display: flex; justify-content: center; }
+.zs-leiste li::before { content: ''; position: absolute; top: 14px; left: -50%; width: 100%; height: 2px; background: var(--linie); z-index: 0; }
+.zs-leiste li:first-child::before { display: none; }
+.zs-leiste li.fertig::before, .zs-leiste li.aktuell::before { background: var(--akzent); }
+.zs-leiste button { position: relative; z-index: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0 0.2rem; min-width: 3.6rem; }
+.zs-punkt { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 650; background: var(--flaeche); border: 2px solid var(--linie); color: var(--leise); }
+.zs-leiste li.fertig .zs-punkt { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+.zs-leiste li.aktuell .zs-punkt { border-color: var(--akzent); color: var(--akzent); box-shadow: 0 0 0 3px var(--akzent-hell); }
+.zs-name { font-size: 0.72rem; color: var(--leise); }
+.zs-leiste li.aktuell .zs-name { color: var(--text); font-weight: 600; }
+.mikro { font-size: 1.1rem; padding: 0.35rem 0.6rem; }
+.mikro.an { background: var(--rot); border-color: var(--rot); color: #fff; animation: puls 1.4s ease-in-out infinite; }
+.nachricht.ki { position: relative; }
+.vorlesen { position: absolute; top: 0.3rem; right: 0.3rem; padding: 0.1rem 0.35rem; }
+@media (max-width: 860px) {
+  .zs-kopf { flex-direction: column; }
+  .zs-kopf .klein:last-child { display: none; }
+  .zs-leiste button { min-width: 2.6rem; }
+  .zs-name { display: none; }
+  .zs-leiste li.aktuell .zs-name { display: block; }
+}
+
+.status summary { cursor: pointer; }
+@media (max-width: 860px) {
+  .zs-leiste button { min-width: 2.1rem; padding: 0; }
+  .zs-punkt { width: 26px; height: 26px; }
+  .zs-leiste li::before { top: 13px; }
+}

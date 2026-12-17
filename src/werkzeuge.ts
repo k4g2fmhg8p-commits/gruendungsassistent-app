@@ -3,6 +3,7 @@
 // die Entscheidung der Gründenden (A-17, A-22, A-36).
 
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { LEITFADEN } from './leitfaden';
 import { GLIEDERUNG } from './regelbasis';
 import type { VorschlagArt } from './types';
 
@@ -47,6 +48,20 @@ export const WERKZEUGE: BetaTool[] = [
           description: 'Welche Bereiche geladen werden. Leer oder weggelassen: alle außer regelbasis.',
         },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'schritt_wechseln',
+    description:
+      'Bewegt den Zeitstrahl des geführten Ablaufs. Rufe es auf, wenn die Person einem Wechsel zugestimmt hat oder selbst zu einem anderen Schritt springen will. abgeschlossen: id des Schritts, der fertig ist (weglassen, wenn er offen bleibt). naechster: id des Schritts, mit dem es weitergeht.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        abgeschlossen: { type: 'string', enum: LEITFADEN.map((s) => s.id) },
+        naechster: { type: 'string', enum: LEITFADEN.map((s) => s.id) },
+      },
+      required: ['naechster'],
       additionalProperties: false,
     },
   },
@@ -128,6 +143,12 @@ const str = (x: unknown) => typeof x === 'string' && x.trim().length > 0;
 export function pruefeEingabe(name: string, input: Roh): string | null {
   if (!input || typeof input !== 'object') return 'Eingabe fehlt oder ist kein Objekt.';
   if (name === 'stand_abrufen') return null;
+  if (name === 'schritt_wechseln') {
+    const ids = LEITFADEN.map((s) => s.id);
+    if (!ids.includes(input.naechster as string)) return 'Unbekannter Schritt in naechster.';
+    if (input.abgeschlossen != null && !ids.includes(input.abgeschlossen as string)) return 'Unbekannter Schritt in abgeschlossen.';
+    return null;
+  }
   if (name === 'angabe_vorschlagen') {
     if (!STAMMDATEN_FELDER.includes(input.feld as (typeof STAMMDATEN_FELDER)[number])) return 'Unbekanntes Feld.';
     if (typeof input.wert !== 'string') return 'wert fehlt.';

@@ -8,6 +8,8 @@ Ein KI-gestützter Assistent, der eine Person bei der Gründung eines **gewerbli
 
 | Bereich | Inhalt | Anforderungen |
 |---|---|---|
+| Geführter Ablauf | Fahrplan mit zehn Schritten zu Beginn, Zeitstrahl oben, Zusammenfassung und Vorschlag für den nächsten Schritt am Ende jedes Schritts | A-05, A-20, A-22 |
+| Sprache | Spracheingabe per Mikrofon und Vorlesen der Antworten über die Sprachfunktionen des Browsers | – |
 | Dialog | Claude führt durch die vier Phasen, fragt nach Begründungen, legt als Advocatus Diaboli Gegenargumente und ungünstigere Werte vor | A-01, A-15–A-17, A-20, A-34 |
 | Vorschlagskarten | Jede Zahl, Angabe und jeder Planabschnitt der KI erscheint als Karte. Sie gilt erst, wenn du sie übernimmst, änderst oder verwirfst | A-17, A-22, A-36, A-41 |
 | Rechnung | Deterministische Rechenwerke im Browser: Kapitalbedarf, Rentabilität, monatliche Liquidität, drei Szenarien, Hinweise auf fehlende Posten, Annahmenliste mit Status | A-09, A-18, A-19, A-24 |
@@ -31,7 +33,7 @@ Ohne Schlüssel lässt sich unter **Einstellungen → Fiktives Beispiel laden** 
 - Vite, React, TypeScript, keine eigene Serverkomponente
 - Claude API direkt aus dem Browser mit `@anthropic-ai/sdk` (`dangerouslyAllowBrowser`), Modell `claude-opus-5-5`, adaptives Denken, Streaming, Prompt-Caching
 - Serverseitige Ausweichmodelle (`fallbacks: "default"`), falls eine Anfrage vom Sicherheitsfilter abgelehnt wird
-- Vier Werkzeuge: `stand_abrufen`, `planwert_vorschlagen`, `angabe_vorschlagen`, `abschnitt_entwerfen`
+- Fünf Werkzeuge: `stand_abrufen`, `schritt_wechseln`, `planwert_vorschlagen`, `angabe_vorschlagen`, `abschnitt_entwerfen`
 - Deployment über GitHub Actions auf GitHub Pages
 
 ```bash

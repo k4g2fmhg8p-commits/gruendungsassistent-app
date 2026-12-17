@@ -155,6 +155,7 @@ export interface Einstellungen {
   effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   intensitaet: Intensitaet; // A-20
   denkwegZeigen: boolean;
+  vorlesen: boolean; // Antworten automatisch vorlesen
 }
 
 export interface Protokolleintrag {

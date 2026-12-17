@@ -8,6 +8,9 @@ import { Einstellungen } from './components/Einstellungen';
 import { Formulare } from './components/Formulare';
 import { Rechnung } from './components/Rechnung';
 import { Wegweiser } from './components/Wegweiser';
+import { Zeitstrahl } from './components/Zeitstrahl';
+import { leitSchritt } from './leitfaden';
+import { vorlesen, vorlesenStopp } from './sprache';
 import { businessplanMarkdown, herunterladen, uebergabeMarkdown } from './export';
 import { standFuerKI, vorschlagMeldung } from './stand';
 import {
@@ -67,6 +70,23 @@ export function App() {
       const fehlerMeldung = pruefeEingabe(name, input);
       if (fehlerMeldung) return { text: `Ungültige Eingabe: ${fehlerMeldung} Bitte korrigiert erneut aufrufen.`, fehler: true };
       if (name === 'stand_abrufen') return { text: standFuerKI(stateRef.current, input.bereiche as string[] | undefined) };
+      if (name === 'schritt_wechseln') {
+        const fertig = input.abgeschlossen as string | undefined;
+        const naechster = input.naechster as string;
+        setState((s) =>
+          protokolliere(
+            {
+              ...s,
+              leitfaden: {
+                aktuell: naechster,
+                erledigt: fertig && !s.leitfaden.erledigt.includes(fertig) ? [...s.leitfaden.erledigt, fertig] : s.leitfaden.erledigt,
+              },
+            },
+            `Zeitstrahl: ${fertig ? `${leitSchritt(fertig).titel} abgeschlossen, ` : ''}weiter mit ${leitSchritt(naechster).titel}`,
+          ),
+        );
+        return { text: `Zeitstrahl aktualisiert. Aktueller Schritt: ${leitSchritt(naechster).nr} von 10, ${leitSchritt(naechster).titel}.` };
+      }
       const nr = stateRef.current.vorschlaege.length + 1;
       const { begruendung, quelle, gegenargument, unguenstiger_wert, ...daten } = input as Record<string, string | undefined>;
       const v: Vorschlag = {
@@ -94,6 +114,7 @@ export function App() {
         return;
       }
       setFehler('');
+      vorlesenStopp();
       const s = stateRef.current;
       const meldungen = [
         ...s.vorschlaege.filter((v) => v.entscheidung !== 'offen' && !v.gemeldet).map((v) => vorschlagMeldung(v)),
@@ -101,6 +122,8 @@ export function App() {
       ];
       const offen = s.vorschlaege.filter((v) => v.entscheidung === 'offen').map((v) => v.id);
       if (offen.length) meldungen.push(`Noch nicht entschieden: ${offen.join(', ')}.`);
+      const akt = leitSchritt(s.leitfaden.aktuell);
+      meldungen.push(`Aktueller Schritt im Zeitstrahl: ${akt.nr} von 10, ${akt.titel} (id ${akt.id}). Erledigt: ${s.leitfaden.erledigt.map((x) => leitSchritt(x).nr).join(', ') || 'noch keiner'}.`);
       const inhalt: BetaContentBlockParam[] = [];
       if (meldungen.length) inhalt.push({ type: 'text', text: `${STATUS_PRAEFIX}\n${meldungen.map((m) => `- ${m}`).join('\n')}` });
       inhalt.push({ type: 'text', text });
@@ -173,6 +196,13 @@ export function App() {
           },
         }));
         if (r.hinweis) setFehler(r.hinweis);
+        if (einst.vorlesen) {
+          const letzte = r.verlauf[r.verlauf.length - 1];
+          if (letzte?.role === 'assistant' && Array.isArray(letzte.content)) {
+            const t = letzte.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n');
+            if (t) vorlesen(t);
+          }
+        }
         if (r.modell && r.modell !== einst.modell) setFehler((f) => `${f ? f + ' ' : ''}Diese Antwort kam vom Ausweichmodell ${r.modell}.`);
       } catch (err) {
         setFehler(fehlerText(err));
@@ -261,6 +291,17 @@ export function App() {
           <button onClick={() => setZeigeEinst(true)}>Einstellungen</button>
         </div>
       </header>
+
+      <Zeitstrahl
+        aktuell={state.leitfaden.aktuell}
+        erledigt={state.leitfaden.erledigt}
+        waehle={(id) => {
+          if (id === stateRef.current.leitfaden.aktuell) return;
+          setState((s) => ({ ...s, leitfaden: { ...s.leitfaden, aktuell: id } }));
+          if (kiBereit) frageKI(`Ich möchte mit Schritt ${leitSchritt(id).nr} weitermachen: ${leitSchritt(id).titel}.`);
+        }}
+        weiter={kiBereit ? () => frageKI('Ich bin mit diesem Schritt fertig. Fass bitte kurz zusammen, was festgelegt und was offen ist, und lass uns zum nächsten Schritt gehen.') : undefined}
+      />
 
       <main className={`haupt zeige-${ansicht}`}>
         <Chat
