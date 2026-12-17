@@ -63,7 +63,7 @@ export const SCHRITTE: Schritt[] = [
     zone: 'a · b · c', bedingung: 'bezugAlg',
     hinweis: 'Bei Bezug von Arbeitslosengeld: Antrag stellen, bevor die Gewerbeanzeige abgegeben wird.',
   },
-  { id: 'P-09', phase: 'Planung und Finanzierung', titel: 'Bankgespräch', stelle: 'Hausbank', normen: [g('gewo', '34k', '§ 34k Abs. 1 GewO')], zone: 'a · b · c', hinweis: 'Der Assistent bereitet das Gespräch vor, vermittelt aber keine Darlehen.' },
+  { id: 'P-09', phase: 'Planung und Finanzierung', titel: 'Bankgespräch', stelle: 'Hausbank', normen: [g('gewo', '34k', '§ 34k Abs. 1 GewO')], zone: 'a · b · c', hinweis: 'Der Assistent bereitet das Gespräch vor, vermittelt aber keine Darlehen. Probefragen, Risiken mit Maßnahmen und Prüfpunkte vor einem Kreditvertrag stehen im Tab „Vorbereitung“.' },
   {
     id: 'P-10', phase: 'Formalisierung', titel: 'Krankenversicherung, Rentenversicherung, freiwillige Arbeitslosenversicherung',
     stelle: 'Krankenkasse bzw. Versicherer, Deutsche Rentenversicherung, Agentur für Arbeit',
@@ -87,7 +87,7 @@ export const SCHRITTE: Schritt[] = [
     zone: 'a · c', hinweis: 'Wahlfelder (Kleinunternehmerregelung, Gewinnermittlungsart) füllst du selbst, am besten nach Rücksprache mit der Steuerberatung.',
   },
   { id: 'P-15', phase: 'Formalisierung', titel: 'Meldung an die Berufsgenossenschaft', stelle: 'Berufsgenossenschaft', frist: 'Binnen einer Woche nach Eröffnung', normen: [g('sgb_7', '192', '§ 192 Abs. 1 SGB VII')], zone: 'a' },
-  { id: 'P-16', phase: 'Formalisierung', titel: 'Betriebliche Versicherungen', stelle: 'Versicherer, Versicherungsberatung', normen: [g('gewo', '34d', '§ 34d GewO')], zone: 'b · c', hinweis: 'Der Assistent nennt Risikofelder, keine Produkte.' },
+  { id: 'P-16', phase: 'Formalisierung', titel: 'Betriebliche Versicherungen', stelle: 'Versicherer, Versicherungsberatung', normen: [g('gewo', '34d', '§ 34d GewO')], zone: 'b · c', hinweis: 'Der Assistent nennt Risikofelder, keine Produkte. Prüfpunkte vor einem Versicherungsvertrag stehen im Tab „Vorbereitung“.' },
   { id: 'P-17', phase: 'Formalisierung', titel: 'Geschäftskonto (optional)', stelle: 'Bank', normen: [], zone: 'c', hinweis: 'Eine Kreditlinie ist ein Darlehen. Vergleichbare Merkmale stehen im Tab „Vorbereitung“.' },
   {
     id: 'P-19', phase: 'Start', titel: 'Buchhaltung bzw. Steuerberatung; Mitteilung eines elektronischen Aufzeichnungssystems',
